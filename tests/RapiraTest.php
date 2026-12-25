@@ -298,6 +298,62 @@ final class RapiraTest extends TestCase
         );
     }
 
+    public function testDispatcherModeRecyclesWhenOutputBufferCannotBeRemoved(): void
+    {
+        $app = $this->application();
+
+        $app->action = static function (): string {
+            ob_start();
+            echo 'locked-';
+
+            HTTPFunctions::$lockedBuffer = ob_get_level();
+
+            ob_start();
+            echo 'inner';
+
+            return 'probe';
+        };
+
+        $level = ob_get_level();
+
+        $first = new FakeExchange();
+        $second = new FakeExchange();
+
+        try {
+            $runtime = $this->dispatch($app, $first, $second);
+        } finally {
+            while (ob_get_level() > $level) {
+                ob_end_clean();
+            }
+        }
+
+        Assert::same(
+            $first->getBody(),
+            'probe',
+            'Current request must be answered.',
+        );
+        Assert::null(
+            $second->status,
+            'Next request must be left to a new application instance.',
+        );
+        Assert::same(
+            $runtime->logs,
+            [
+                [
+                    'message' => 'Discarded output written outside the response.',
+                    'level' => LogLevel::Warning,
+                    'context' => ['output' => 'locked-inner'],
+                ],
+                [
+                    'message' => 'Recycling the application: an output buffer cannot be removed.',
+                    'level' => LogLevel::Warning,
+                    'context' => [],
+                ],
+            ],
+            'Output that can be read and the reason must be reported once.',
+        );
+    }
+
     public function testDispatcherModeRecyclesWhenOutputReachesTheSapi(): void
     {
         $app = $this->application();

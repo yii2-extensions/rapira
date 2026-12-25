@@ -29,7 +29,8 @@ final class ExchangeEmitter
      * Creates a new instance of the {@see ExchangeEmitter} class.
      *
      * @param Exchange $exchange Exchange that receives the response.
-     * @param int $bufferSize Maximum bytes per body write. A body no longer than this is sent in a single write.
+     * @param int $bufferSize Maximum bytes per body write. A body that reports a size no larger than this, other than
+     * `0`, is sent in a single write.
      *
      * @throws InvalidArgumentException when the buffer size is less than 1.
      */
@@ -75,8 +76,12 @@ final class ExchangeEmitter
 
         $size = $stream->getSize();
 
-        // a stream over a pipe reports '0' bytes, so an empty size is not declared.
-        if ($size !== null && $size > 0 && ($body === false || $size > $this->bufferSize)) {
+        // '0' does not mean empty: pipes, sockets, and files such as '/proc/self/status' report it whatever they hold.
+        if ($size === 0) {
+            $size = null;
+        }
+
+        if ($size !== null && ($body === false || $size > $this->bufferSize)) {
             $headers['content-length'] = [(string) $size];
         }
 

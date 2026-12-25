@@ -272,10 +272,13 @@ final class ExchangeEmitterTest
         );
     }
 
-    public function testEmitStreamsBodyOfUnknownSizeWithoutLength(): void
+    #[DataSet([null, false], 'no size')]
+    #[DataSet([0, false], 'pipe')]
+    #[DataSet([0, true], 'virtual file')]
+    public function testEmitStreamsBodyOfUnknownSizeWithoutLength(int|null $size, bool $seekable): void
     {
         $exchange = new FakeExchange();
-        $body = new ChunkedStream(['strea', 'med']);
+        $body = new ChunkedStream(['strea', 'med'], $size, $seekable);
 
         new ExchangeEmitter($exchange, 5)->emit(new Response()->withBody($body));
 

@@ -23,7 +23,7 @@ use yii\helpers\ArrayHelper;
 use yii\log\Logger;
 use yii\web\JsonParser;
 use yii2\extensions\rapira\Rapira;
-use yii2\extensions\rapira\tests\support\stub\{HTTPFunctions, ProbeApplication};
+use yii2\extensions\rapira\tests\support\stub\{HTTPFunctions, ProbeApplication, StrictErrorHandler};
 
 use function dirname;
 
@@ -57,6 +57,9 @@ abstract class TestCase
                 'id' => 'rapira-tests',
                 'basePath' => dirname(__DIR__, 2),
                 'components' => [
+                    'errorHandler' => [
+                        'class' => StrictErrorHandler::class,
+                    ],
                     'request' => [
                         'cookieValidationKey' => 'test-rapira',
                         'parsers' => [

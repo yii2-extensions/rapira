@@ -24,7 +24,7 @@ use yii2\extensions\psrbridge\emitter\SapiEmitter;
 use yii2\extensions\psrbridge\exception\HeadersAlreadySentException;
 use yii2\extensions\psrbridge\http\{Application, ServerExitCode};
 
-use function ob_get_clean;
+use function ob_get_contents;
 use function ob_get_level;
 use function ob_start;
 use function preg_match;
@@ -139,14 +139,22 @@ final class Rapira
     /**
      * Closes the output buffers opened since a level and logs their content, which is not part of the response.
      *
+     * Stops at a buffer opened without `PHP_OUTPUT_HANDLER_REMOVABLE`, which PHP keeps until the script ends.
+     *
      * @param int $level Nesting level to return to.
+     *
+     * @return bool Whether every buffer was closed.
      */
-    private function discardOutput(int $level): void
+    private function discardOutput(int $level): bool
     {
         $output = '';
+        $closed = true;
 
-        for ($current = ob_get_level(); $current > $level; $current--) {
-            $output = ob_get_clean() . $output;
+        while ($closed && ob_get_level() > $level) {
+            $output = ob_get_contents() . $output;
+
+            // PHP reports a refusal with a notice too, which Yii would turn into an exception.
+            $closed = @ob_end_clean();
         }
 
         if ($output !== '') {
@@ -156,6 +164,8 @@ final class Rapira
                 ['output' => $output],
             );
         }
+
+        return $closed;
     }
 
     /**
@@ -227,7 +237,7 @@ final class Rapira
                 return;
             }
 
-            $this->serve($exchange, $requestFactory);
+            $isolated = $this->serve($exchange, $requestFactory);
 
             // Rapira fails an unanswered request when its exchange is released, so release it before waiting again.
             unset($exchange);
@@ -238,6 +248,12 @@ final class Rapira
                     LogLevel::Warning,
                     ['file' => $file, 'line' => $line],
                 );
+
+                return;
+            }
+
+            if ($isolated === false) {
+                log('Recycling the application: an output buffer cannot be removed.', LogLevel::Warning);
 
                 return;
             }
@@ -266,11 +282,13 @@ final class Rapira
      * @param DispatcherRequestFactory $requestFactory Factory for the PSR-7 request.
      *
      * @throws Throwable when finalization fails.
+     *
+     * @return bool Whether the output buffers are back at their previous level, so the next exchange can be isolated.
      */
-    private function serve(Exchange $exchange, DispatcherRequestFactory $requestFactory): void
+    private function serve(Exchange $exchange, DispatcherRequestFactory $requestFactory): bool
     {
         if ($exchange->isCancelled()) {
-            return;
+            return true;
         }
 
         $level = ob_get_level();
@@ -281,8 +299,10 @@ final class Rapira
         try {
             $this->respond($exchange, $requestFactory);
         } finally {
-            $this->discardOutput($level);
+            $isolated = $this->discardOutput($level);
         }
+
+        return $isolated;
     }
 
     /**

@@ -51,6 +51,11 @@ final class FunctionMocks
                 'name' => 'ignore_user_abort',
                 'function' => static fn(bool|null $enable): int => HTTPFunctions::ignore_user_abort($enable),
             ],
+            [
+                'namespace' => 'yii2\extensions\rapira',
+                'name' => 'ob_end_clean',
+                'function' => static fn(): bool => HTTPFunctions::ob_end_clean(),
+            ],
         ];
 
         $mocker = new Mocker();

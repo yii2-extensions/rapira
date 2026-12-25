@@ -81,6 +81,8 @@ The runner returns, and Rapira starts a new application instance, when:
   same failure keeps the instance.
 - output bypasses the request buffer in `dispatcher` mode; see
   [output outside the response](#output-outside-the-response).
+- an action leaves open, in `dispatcher` mode, an output buffer that PHP cannot remove: one started with `ob_start()`
+  without the `PHP_OUTPUT_HANDLER_REMOVABLE` flag.
 
 ### Cookies, sessions, and persistent components
 
