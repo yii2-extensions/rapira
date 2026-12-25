@@ -16,10 +16,18 @@ permissions:
   contents: read
 
 jobs:
-  phpunit:
-    uses: yii2-framework/actions/.github/workflows/phpunit.yml@1a1132f393d2572abaf9cc1fe75c5c86fce8c211 # v2.0.8
+  testo:
+    name: Testo tests with Yii ${{ matrix.yii }}.
+    strategy:
+      fail-fast: false
+      matrix:
+        yii: ["2.0.56", "22.0.x-dev"]
+    uses: yii2-framework/actions/.github/workflows/testo.yml@b502ea58339eaa47fa9a6a5245b233e70a4cde24 # v2.0.11
     with:
-      extensions: sodium
+      composer-command: require yiisoft/yii2:${{ matrix.yii }}
+      concurrency-group: testo-${{ matrix.yii }}-${{ github.workflow }}-${{ github.ref }}
+      extensions: intl, mbstring, sodium
       ignore-platform-reqs-php-version: "[8.6]"
+      php-version: "[8.4, 8.5, 8.6]"
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}

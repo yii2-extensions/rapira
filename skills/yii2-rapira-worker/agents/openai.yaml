@@ -1,0 +1,4 @@
+interface:
+  display_name: "Yii2 Rapira Worker"
+  short_description: "Run Yii PSR Bridge apps on the Rapira server"
+  default_prompt: "Use $yii2-rapira-worker to integrate yii2-extensions/rapira with a Yii PSR Bridge application."
