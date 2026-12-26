@@ -77,6 +77,8 @@ final class Rapira
         // prevent worker script termination when a client connection is interrupted
         ignore_user_abort(true);
 
+        new Runtime($this->app)->register();
+
         match (get_mode()) {
             Mode::Classic => $this->createSapiHandler()(),
             Mode::Dispatcher => $this->runDispatcher(),

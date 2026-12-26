@@ -262,6 +262,18 @@ $config['components']['request']['trustedHosts'] = ['127.0.0.1'];
 Use the address from which the proxy connects to Rapira. The proxy must replace every `X-Forwarded-*` header sent by the
 client.
 
+## Runtime panel of the debugger
+
+The Runtime panel of [`yii2-extensions/debug`](https://github.com/yii2-extensions/debug) describes the server without
+configuration: the runner registers a description of Rapira as the `runtime` application component, which the debugger
+reads. This package does not require the debugger.
+
+The panel shows the Rapira version and the mode of the HTTP pool. In `dispatcher` mode it also shows how many requests
+wait for a worker. In `classic` mode it shows no worker statistics, because each request creates its own application.
+
+Rapira does not tell PHP the limits of `rapira.toml`. When an environment variable of the deployment sets one, add its
+name to the `runtimeEnvironment` option of the debug module to see its value in the panel.
+
 ## Application configuration example
 
 A `config/web.php` for the three modes. Replace `cookieValidationKey` with a secret of your application, and
