@@ -31,7 +31,7 @@
         "psr/http-message": "^2.0",
         "rapira/contract": "^0.12",
         "rapira/http": "^0.1.9",
-        "yii2-extensions/psr-bridge": "^0.6",
+        "yii2-extensions/psr-bridge": "^0.6.1",
         "yiisoft/yii2": "~2.0.56 || ^22.0@dev"
     },
     "require-dev": {
