@@ -46,9 +46,9 @@ use function strtolower;
 final class Rapira
 {
     /**
-     * Whether the last SAPI request reached finalization, which `exit()` skips.
+     * Whether the last SAPI request reached finalization, which `exit()` skips; `true` before the first one.
      */
-    private bool $finalized = false;
+    private bool $finalized = true;
 
     /**
      * Creates a new instance of the {@see Rapira} class.
@@ -269,12 +269,17 @@ final class Rapira
     {
         $handler = $this->createSapiHandler();
 
-        while (handle_request($handler)) {
+        do {
+            $served = handle_request($handler);
+
             // Rapira keeps the loop running after `exit()`, which leaves the application in the middle of a request.
-            if ($this->finalized === false || $this->app->clean()) {
+            if ($this->finalized === false) {
+                // it also drops the shutdown functions after each request, while the logger registers its own only once.
+                $this->app->getLog()->getLogger()->flush(true);
+
                 return;
             }
-        }
+        } while ($served && $this->app->clean() === false);
     }
 
     /**
