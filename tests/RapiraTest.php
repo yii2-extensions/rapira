@@ -18,6 +18,7 @@ use Testo\Filter\Group;
 use Testo\Test;
 use WeakReference;
 use Xepozz\InternalMocker\MockerState;
+use Yii;
 use yii\base\{Event, InvalidArgumentException, InvalidConfigException};
 use yii\web\{Cookie, Response};
 use yii2\extensions\psrbridge\exception\HeadersAlreadySentException;
@@ -29,18 +30,22 @@ use yii2\extensions\rapira\tests\support\stub\{
     GrpcDispatcher,
     HTTPFunctions,
     ProbeApplication,
+    RecordingTarget,
     ResourceStreamFactory,
 };
 use yii2\extensions\rapira\tests\support\TestCase;
 
 use function array_column;
+use function array_fill;
 use function array_map;
 use function count;
 use function fopen;
+use function ob_clean;
 use function ob_end_clean;
 use function ob_get_clean;
 use function ob_get_level;
 use function ob_start;
+use function range;
 use function restore_exception_handler;
 use function set_exception_handler;
 
@@ -805,6 +810,101 @@ final class RapiraTest extends TestCase
             ->withMessage("Only the 'http' dispatcher is supported; 'grpc' given.");
 
         new Rapira($this->application())->run();
+    }
+
+    public function testWorkerModeFlushesNothingWithoutARequest(): void
+    {
+        $target = new RecordingTarget();
+
+        $app = $this->application(['components' => ['log' => ['targets' => [$target]]]]);
+
+        $this->runtime(Mode::Worker);
+
+        new Rapira($app)->run();
+
+        Assert::same(
+            $target->finalFlushes,
+            [],
+            'A worker that stops before its first request has no log.',
+        );
+    }
+
+    /**
+     * @param int $exiting Number of the request that calls `exit()`; Rapira hands out no more after the fifth.
+     */
+    #[DataSet([2], 'a request between others')]
+    #[DataSet([5], 'the last request')]
+    public function testWorkerModeFlushesTheLogOfARequestThatExits(int $exiting): void
+    {
+        $target = new RecordingTarget();
+
+        $app = $this->application(['components' => ['log' => ['targets' => [$target]]]]);
+
+        $served = 0;
+
+        $app->action = static function () use (&$served, $exiting): string {
+            // Rapira gives each request its own output; the double does not.
+            ob_clean();
+
+            Yii::info('request ' . ++$served, 'probe');
+
+            if ($served === $exiting) {
+                Fiber::suspend();
+            }
+
+            return 'probe';
+        };
+
+        $runtime = new ExitingRuntime();
+
+        // @phpstan-ignore staticMethod.internalClass (Installs a runtime double, as `rapira/testing` does.)
+        Double::setRuntime($runtime);
+
+        ob_start();
+
+        try {
+            new Rapira($app)->run();
+        } finally {
+            ob_end_clean();
+        }
+
+        Assert::same(
+            $target->finalFlushes,
+            array_map(static fn(int $request): array => ["request {$request}"], range(1, $exiting)),
+            'The log of the request that ended must be flushed, and once.',
+        );
+        Assert::same(
+            $runtime->requests,
+            $exiting,
+            'The instance must not serve another request.',
+        );
+    }
+
+    public function testWorkerModeFlushesTheLogOfEachRequestOnce(): void
+    {
+        $target = new RecordingTarget();
+
+        $app = $this->application(['components' => ['log' => ['targets' => [$target]]]]);
+
+        $app->action = static function (): string {
+            Yii::info('served', 'probe');
+
+            return 'probe';
+        };
+
+        $runtime = $this->runtime(Mode::Worker);
+
+        for ($request = 0; $request < 100; ++$request) {
+            $runtime->queue('GET', '/');
+        }
+
+        new Rapira($app)->run();
+
+        Assert::same(
+            $target->finalFlushes,
+            array_fill(0, 100, ['served']),
+            'A finalized request must not be flushed again.',
+        );
     }
 
     public function testWorkerModeRecyclesWhenActionExits(): void

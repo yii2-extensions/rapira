@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.1.3 Under development
 
+- fix: flush the log of a request that calls `exit()` in a used worker, and name the HTTP pool mode shown by the debugger `Pool mode`.
+
 ## 0.1.2 December 26, 2026
 
 - feat: provide the Rapira logo to the debugger, which shows it in the page header next to the server name and version.

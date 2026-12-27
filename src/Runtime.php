@@ -33,7 +33,7 @@ final class Runtime extends AbstractRuntime implements RuntimeLogoInterface
         return [
             'sections' => [
                 'Rapira' => [
-                    'Mode' => 'dispatcher',
+                    'Pool mode' => 'dispatcher',
                     'Requests waiting for a worker' => get_dispatcher()->getInfo()->pendingCount(),
                 ],
             ],

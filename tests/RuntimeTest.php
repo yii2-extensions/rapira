@@ -36,7 +36,7 @@ final class RuntimeTest extends TestCase
             [
                 'sections' => [
                     'Rapira' => [
-                        'Mode' => 'dispatcher',
+                        'Pool mode' => 'dispatcher',
                         'Requests waiting for a worker' => 3,
                     ],
                 ],

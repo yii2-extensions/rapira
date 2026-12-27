@@ -76,7 +76,7 @@ The runner returns, and Rapira starts a new application instance, when:
 - the instance served its share of requests, set with `http.pool.max_requests`. Rapira adds a random offset of up to
   half the limit, so that the workers are not replaced at the same time.
 - an action calls `exit()`. In `dispatcher` mode the client also gets a `500`. Use `Yii::$app->end()`, which returns the
-  response and keeps the instance.
+  response and keeps the instance. The log of the request is flushed in every mode, so the debugger shows it.
 - an after-send handler throws in `dispatcher` mode. The client already has the complete response. In `worker` mode the
   same failure keeps the instance.
 - output bypasses the request buffer in `dispatcher` mode; see
@@ -271,8 +271,10 @@ reads. This package does not require the debugger.
 The header of every debugger page shows the Rapira logo with the server version. The logo is distributed under its own
 [MIT license](../resources/LICENSE.md).
 
-The panel shows the Rapira version and the mode of the HTTP pool. In `dispatcher` mode it also shows how many requests
-wait for a worker. In `classic` mode it shows no worker statistics, because each request creates its own application.
+The Runtime card shows the Rapira version, and the Mode card whether the process outlives the request. In `dispatcher`
+mode the Runtime card also shows the mode of the HTTP pool (`Pool mode`) and how many requests wait for a worker, while
+the Mode card says `Worker`, because that mode keeps the process too. In `classic` mode it shows no worker statistics,
+because each request creates its own application.
 
 Rapira does not tell PHP the limits of `rapira.toml`. When an environment variable of the deployment sets one, add its
 name to the `runtimeEnvironment` option of the debug module to see its value in the panel.
