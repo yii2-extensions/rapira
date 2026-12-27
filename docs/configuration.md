@@ -268,6 +268,9 @@ The Runtime panel of [`yii2-extensions/debug`](https://github.com/yii2-extension
 configuration: the runner registers a description of Rapira as the `runtime` application component, which the debugger
 reads. This package does not require the debugger.
 
+The header of every debugger page shows the Rapira logo with the server version. The logo is distributed under its own
+[MIT license](../resources/LICENSE.md).
+
 The panel shows the Rapira version and the mode of the HTTP pool. In `dispatcher` mode it also shows how many requests
 wait for a worker. In `classic` mode it shows no worker statistics, because each request creates its own application.
 
