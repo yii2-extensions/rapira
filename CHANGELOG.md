@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.1.3 Under development
+## 0.1.3 December 27, 2026
 
 - fix: flush the log of a request that calls `exit()` in a used worker, and name the HTTP pool mode shown by the debugger `Pool mode`.
 
