@@ -6,6 +6,8 @@ namespace yii2\extensions\rapira\tests\support\stub;
 
 use yii\log\Target;
 
+use function is_array;
+
 /**
  * Records the messages of the `probe` category that each final flush of the logger completes.
  */
@@ -25,11 +27,17 @@ final class RecordingTarget extends Target
      */
     private array $received = [];
 
+    /**
+     * Keeps the text of each `probe` message and closes the list on a final flush.
+     *
+     * @param array<array-key, mixed> $messages Messages of the logger; Yii 2.0 does not type their shape.
+     * @param bool $final Whether the logger is flushing for the last time in this request.
+     */
     public function collect($messages, $final): void
     {
         foreach ($messages as $message) {
-            if ($message[2] === 'probe') {
-                $this->received[] = $message[0];
+            if (is_array($message) && ($message[2] ?? null) === 'probe') {
+                $this->received[] = $message[0] ?? null;
             }
         }
 
