@@ -5,34 +5,47 @@ declare(strict_types=1);
 namespace yii2\extensions\rapira;
 
 use Rapira\Mode;
-use yii2\extensions\psrbridge\runtime\AbstractRuntime;
+use yii2\extensions\psrbridge\runtime\{AbstractRuntime, RuntimeLogoInterface};
 
+use function dirname;
+use function file_get_contents;
 use function Rapira\{get_dispatcher, get_mode, get_version};
-use function strtolower;
 
 /**
  * Describes the Rapira server to a debugger.
  *
  * {@see Rapira::run()} registers it in every mode; applications do not construct it.
  */
-final class Runtime extends AbstractRuntime
+final class Runtime extends AbstractRuntime implements RuntimeLogoInterface
 {
     /**
-     * Returns the mode of the HTTP pool and, in `dispatcher` mode, the length of its queue.
+     * Returns, in `dispatcher` mode, that mode and the length of its queue.
      *
-     * @return array{sections: array{Rapira: array<string, int|string>}} Values by label.
+     * @return array{sections?: array{Rapira: array<string, int|string>}} Values by label; `[]` in the other modes.
      */
     public function getDetails(): array
     {
-        $mode = get_mode();
-
-        $values = ['Mode' => strtolower($mode->name)];
-
-        if ($mode === Mode::Dispatcher) {
-            $values['Requests waiting for a worker'] = get_dispatcher()->getInfo()->pendingCount();
+        // the panel already shows classic or worker as the mode; only the dispatcher adds something to it.
+        if (get_mode() !== Mode::Dispatcher) {
+            return [];
         }
 
-        return ['sections' => ['Rapira' => $values]];
+        return [
+            'sections' => [
+                'Rapira' => [
+                    'Mode' => 'dispatcher',
+                    'Requests waiting for a worker' => get_dispatcher()->getInfo()->pendingCount(),
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Returns the logo of Rapira as an SVG document.
+     */
+    public function getLogo(): string
+    {
+        return (string) file_get_contents(dirname(__DIR__) . '/resources/logo.svg');
     }
 
     /**
