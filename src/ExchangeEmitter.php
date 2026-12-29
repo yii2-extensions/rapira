@@ -18,7 +18,7 @@ use function strtolower;
  * Counterpart of {@see \yii2\extensions\psrbridge\emitter\SapiEmitter}, which emits through PHP SAPI in the other modes.
  * One emitter serves one exchange, and a complete response finalizes that exchange.
  */
-final class ExchangeEmitter
+final readonly class ExchangeEmitter
 {
     /**
      * Default maximum number of bytes per body write: 8 MiB.
@@ -35,8 +35,8 @@ final class ExchangeEmitter
      * @throws InvalidArgumentException when the buffer size is less than 1.
      */
     public function __construct(
-        private readonly Exchange $exchange,
-        private readonly int $bufferSize = self::DEFAULT_BUFFER_SIZE,
+        private Exchange $exchange,
+        private int $bufferSize = self::DEFAULT_BUFFER_SIZE,
     ) {
         if ($bufferSize < 1) {
             throw new InvalidArgumentException(
@@ -63,7 +63,9 @@ final class ExchangeEmitter
      */
     public function emit(ResponseInterface $response, bool $body = true): void
     {
-        /** @var int<100, 599> $status */
+        /**
+         * @var int<100, 599> $status
+         */
         $status = $response->getStatusCode();
         $headers = $this->collectHeaders($response);
         $stream = $response->getBody();

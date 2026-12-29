@@ -35,20 +35,18 @@ composer rector-check
 
 ## CI matrix and Yii resolution
 
-The `build` workflow runs Testo on PHP 8.4, 8.5 and 8.6, on Ubuntu and Windows, with the `intl`, `mbstring` and `sodium`
-extensions. Every PHP workflow runs once with Yii `2.0.56`, the minimum supported release, and once with `22.0.x-dev`.
-CI passes `--ignore-platform-reqs` to Composer only on PHP 8.6.
-
-To repeat either resolution locally, use separate disposable checkouts, because the command changes the Composer
-requirements and the lock file:
+CI runs Testo on PHP 8.4, 8.5 and 8.6 with Yii `2.0.56` (the minimum supported release) and `22.0.x-dev`. The PHP 8.6
+jobs ignore Composer platform requirements, so a passing job alone does not establish installability on PHP 8.6. Use
+separate disposable checkouts to repeat each resolution locally without sharing dependencies or lock files.
 
 ```bash
-composer require yiisoft/yii2:2.0.56 --with-all-dependencies
+composer update --with yiisoft/yii2:2.0.56 --with-all-dependencies
 composer tests
+composer audit
 ```
 
-Repeat in the other checkout with `yiisoft/yii2:22.0.x-dev`. On PHP 8.6 add `--ignore-platform-req=php+`; see the
-[installation guide](installation.md#composer-on-php-86).
+Repeat in the other checkout with `--with yiisoft/yii2:22.0.x-dev`. Keep advisory blocking enabled for both runs. On PHP
+8.6 add `--ignore-platform-req=php+`; see the [installation guide](installation.md#composer-on-php-86).
 
 ## Coding standards (ECS)
 

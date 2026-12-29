@@ -51,7 +51,9 @@ abstract class TestCase
      */
     protected function application(array $config = []): ProbeApplication
     {
-        /** @phpstan-var array<string, mixed> $configApplication */
+        /**
+         * @phpstan-var array<string, mixed> $configApplication
+         */
         $configApplication = ArrayHelper::merge(
             [
                 'id' => 'rapira-tests',

@@ -10,20 +10,20 @@ use Rapira\{Dispatcher, DispatcherInfo, Work};
 /**
  * Reports a fixed queue length, which the dispatcher of `rapira/testing` does not support, and hands out no work.
  */
-final class CountingDispatcher implements Dispatcher
+final readonly class CountingDispatcher implements Dispatcher
 {
     /**
      * @param int<0, max> $pending Units not handed to any worker.
      */
-    public function __construct(private readonly int $pending) {}
+    public function __construct(private int $pending) {}
 
     public function getInfo(): DispatcherInfo
     {
-        return new class ($this->pending) implements DispatcherInfo {
+        return new readonly class ($this->pending) implements DispatcherInfo {
             /**
              * @param int<0, max> $pending
              */
-            public function __construct(private readonly int $pending) {}
+            public function __construct(private int $pending) {}
 
             public function activeCount(): int
             {
