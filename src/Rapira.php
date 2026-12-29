@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace yii2\extensions\rapira;
 
-use Closure;
 use Psr\Http\Message\{
     ResponseInterface,
     ServerRequestFactoryInterface,
@@ -19,8 +18,6 @@ use Throwable;
 use Yii;
 use yii\base\InvalidConfigException;
 use yii\web\IdentityInterface;
-use yii2\extensions\psrbridge\creator\ServerRequest;
-use yii2\extensions\psrbridge\emitter\SapiEmitter;
 use yii2\extensions\psrbridge\exception\HeadersAlreadySentException;
 use yii2\extensions\psrbridge\http\{Application, ServerExitCode};
 
@@ -29,7 +26,6 @@ use function ob_get_level;
 use function ob_start;
 use function preg_match;
 use function Rapira\{get_dispatcher, get_mode, handle_request, log};
-use function rapira_finish_request;
 use function sprintf;
 use function strtolower;
 
@@ -43,13 +39,8 @@ use function strtolower;
  * Outside `classic` mode, fatal errors such as an exhausted memory limit reach the Rapira log only, because Yii cannot
  * read them after Rapira ends the request.
  */
-final class Rapira
+final readonly class Rapira
 {
-    /**
-     * Whether the last SAPI request reached finalization, which `exit()` skips; `true` before the first one.
-     */
-    private bool $finalized = true;
-
     /**
      * Creates a new instance of the {@see Rapira} class.
      *
@@ -57,7 +48,7 @@ final class Rapira
      *
      * @phpstan-param Application<IdentityInterface> $app
      */
-    public function __construct(private readonly Application $app) {}
+    public function __construct(private Application $app) {}
 
     /**
      * Serves requests until Rapira hands out no more of them or the application instance has to be replaced.
@@ -80,62 +71,12 @@ final class Rapira
         new Runtime($this->app)->register();
 
         match (get_mode()) {
-            Mode::Classic => $this->createSapiHandler()(),
+            Mode::Classic => new SapiHandler($this->app)->handle(),
             Mode::Dispatcher => $this->runDispatcher(),
             Mode::Worker => $this->runWorker(),
         };
 
         return ServerExitCode::OK->value;
-    }
-
-    /**
-     * Creates the handler that serves the request held in the PHP superglobals through PHP SAPI.
-     *
-     * @return Closure Handler that returns `true` once the response is emitted and the request is finalized.
-     *
-     * @phpstan-return Closure(): bool
-     */
-    private function createSapiHandler(): Closure
-    {
-        $emitter = Yii::$container->get(SapiEmitter::class);
-        $streamFactory = Yii::$container->get(StreamFactoryInterface::class);
-        $uploadedFileFactory = Yii::$container->get(UploadedFileFactoryInterface::class);
-
-        return function () use ($emitter, $streamFactory, $uploadedFileFactory): bool {
-            $this->finalized = false;
-
-            $emitted = false;
-
-            try {
-                try {
-                    $request = ServerRequest::fromGlobals($streamFactory, $uploadedFileFactory);
-
-                    $response = $this->app->handle($request);
-
-                    $emitter->emit($response, $request->getMethod() !== 'HEAD');
-
-                    // in `classic` mode Rapira can drop the end of a streamed response that it completes after the
-                    // script; completing it here also keeps a finalization failure from cutting it.
-                    rapira_finish_request();
-
-                    $emitted = true;
-                } finally {
-                    $this->finalized = true;
-
-                    $this->app->finalize($emitted);
-                }
-            } catch (Throwable $e) {
-                // the handler Yii registered would consume the exception, and Rapira then ends the failed response as
-                // a complete one.
-                if ($this->app->has('errorHandler')) {
-                    $this->app->getErrorHandler()->unregister();
-                }
-
-                throw $e;
-            }
-
-            return $emitted;
-        };
     }
 
     /**
@@ -267,13 +208,14 @@ final class Rapira
      */
     private function runWorker(): void
     {
-        $handler = $this->createSapiHandler();
+        $handler = new SapiHandler($this->app);
+        $serve = $handler->handle(...);
 
         do {
-            $served = handle_request($handler);
+            $served = handle_request($serve);
 
             // Rapira keeps the loop running after `exit()`, which leaves the application in the middle of a request.
-            if ($this->finalized === false) {
+            if ($handler->finalized === false) {
                 // it also drops the shutdown functions after each request, while the logger registers its own only once.
                 $this->app->getLog()->getLogger()->flush(true);
 

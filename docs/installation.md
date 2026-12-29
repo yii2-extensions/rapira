@@ -16,7 +16,7 @@ in your deployment and test the application before changing it.
 The examples use HttpSoft. Reuse an existing compatible message implementation if the application already has one.
 
 ```bash
-composer require yii2-extensions/rapira:^0.1 httpsoft/http-message:^1.1
+composer require yii2-extensions/rapira:^0.2 httpsoft/http-message:^1.1
 ```
 
 Keep Composer's advisory blocking enabled. Review the resolved dependencies, retain `composer.lock`, and run
@@ -28,7 +28,7 @@ Composer rejects the installation when it runs on PHP 8.6, because Yii requires 
 up to 8.5 as of `4.19.1`. Ignore only the upper bound of the PHP requirements:
 
 ```bash
-composer require yii2-extensions/rapira:^0.1 httpsoft/http-message:^1.1 --ignore-platform-req=php+
+composer require yii2-extensions/rapira:^0.2 httpsoft/http-message:^1.1 --ignore-platform-req=php+
 ```
 
 The option does not make HTML Purifier compatible with PHP 8.6. If the application formats HTML with it, test that code

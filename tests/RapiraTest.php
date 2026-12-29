@@ -827,11 +827,17 @@ final class RapiraTest extends TestCase
             [],
             'A worker that stops before its first request has no log.',
         );
+        Assert::same(
+            $app->finalizations,
+            [],
+            'A host stop without a request must leave the bridge idle.',
+        );
     }
 
     /**
      * @param int $exiting Number of the request that calls `exit()`; Rapira hands out no more after the fifth.
      */
+    #[DataSet([1], 'the first request')]
     #[DataSet([2], 'a request between others')]
     #[DataSet([5], 'the last request')]
     public function testWorkerModeFlushesTheLogOfARequestThatExits(int $exiting): void
@@ -872,6 +878,11 @@ final class RapiraTest extends TestCase
             $target->finalFlushes,
             array_map(static fn(int $request): array => ["request {$request}"], range(1, $exiting)),
             'The log of the request that ended must be flushed, and once.',
+        );
+        Assert::same(
+            $app->finalizations,
+            array_fill(0, $exiting - 1, true),
+            'Only requests completed before exit() must reach finalization.',
         );
         Assert::same(
             $runtime->requests,

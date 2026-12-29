@@ -2,17 +2,16 @@
 
 declare(strict_types=1);
 
-use Rector\Config\RectorConfig;
+use PHPForge\CodingStandard\Linter;
+use Rector\CodingStyle\Rector\ArrowFunction\ArrowFunctionDelegatingCallToFirstClassCallableRector;
 
-return static function (RectorConfig $rectorConfig): void {
-    $rectorConfig->import(__DIR__ . '/vendor/php-forge/coding-standard/src/rector-84.php');
-
-    $rectorConfig->importNames(true, false);
-
-    $rectorConfig->paths(
+return Linter::AUTO->rector(__DIR__)
+    ->withImportNames(importDocBlockNames: false)
+    ->withSkip(
         [
-            __DIR__ . '/src',
-            __DIR__ . '/tests',
+            // The mocker generates code from these closures, and it cannot render a first-class callable.
+            ArrowFunctionDelegatingCallToFirstClassCallableRector::class => [
+                __DIR__ . '/tests/support/FunctionMocks.php',
+            ],
         ],
     );
-};

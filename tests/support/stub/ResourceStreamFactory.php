@@ -11,12 +11,12 @@ use Psr\Http\Message\{StreamFactoryInterface, StreamInterface};
 /**
  * Creates real streams from strings and answers with a prepared stream when the body comes from a resource.
  */
-final class ResourceStreamFactory implements StreamFactoryInterface
+final readonly class ResourceStreamFactory implements StreamFactoryInterface
 {
     /**
      * @param StreamInterface $stream Stream returned for every resource.
      */
-    public function __construct(private readonly StreamInterface $stream) {}
+    public function __construct(private StreamInterface $stream) {}
 
     public function createStream(string $content = ''): StreamInterface
     {

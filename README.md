@@ -40,7 +40,7 @@
 ## Installation
 
 ```bash
-composer require yii2-extensions/rapira:^0.1 httpsoft/http-message:^1.1
+composer require yii2-extensions/rapira:^0.2 httpsoft/http-message:^1.1
 ```
 
 Composer installs the PHP adapter, not the server. See the
