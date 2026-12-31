@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.2.1 Under development
 
+- docs: add the benchmark guide with its results in `README.md` and rewrite the usage examples.
+
 ## 0.2.0 December 29, 2026
 
 - build!: require PSR Bridge `^0.7` and adopt `php-forge/coding-standard` `^0.4` with its PHP `8.4` rules.

@@ -43,14 +43,14 @@
 composer require yii2-extensions/rapira:^0.2 httpsoft/http-message:^1.1
 ```
 
-Composer installs the PHP adapter, not the server. See the
-[installation guide](https://github.com/yii2-extensions/rapira/blob/main/docs/installation.md) for the Rapira binary and
-for installing on PHP 8.6.
+Install the [Rapira server](https://github.com/yii2-extensions/rapira/blob/main/docs/installation.md#install-the-server)
+separately. The installation guide also covers
+[Composer on PHP `8.6`](https://github.com/yii2-extensions/rapira/blob/main/docs/installation.md#composer-on-php-86).
 
 ### Basic Usage
 
-Use `web/index.php` as the entry script, in an existing Yii application with its routes and secret
-`request.cookieValidationKey` already configured. The same script serves every mode of Rapira.
+Save this script in `web/index.php`. Its directory sets `@webroot`. Keep your routes and secret
+`request.cookieValidationKey` in `config/web.php`.
 
 ```php
 <?php
@@ -73,7 +73,9 @@ define('YII_DEBUG', filter_var(getenv('YII_DEBUG'), FILTER_VALIDATE_BOOLEAN));
 define('YII_ENV', getenv('YII_ENV') ?: 'prod');
 
 require dirname(__DIR__) . '/vendor/autoload.php';
-require dirname(__DIR__) . '/vendor/yiisoft/yii2/Yii.php';
+if (!class_exists(Yii::class)) {
+    require dirname(__DIR__) . '/vendor/yiisoft/yii2/Yii.php';
+}
 
 $config = require dirname(__DIR__) . '/config/web.php';
 
@@ -85,15 +87,12 @@ $config['container']['definitions'][UploadedFileFactoryInterface::class] = Uploa
 (new Rapira(new Application($config)))->run();
 ```
 
-Keep the script inside the web directory: `@webroot` is the directory of the entry script.
-
 ### Rapira configuration
 
-Create `rapira.toml` in your project root. Relative paths start at the directory of this file.
+Save `rapira.toml` in the project root. Rapira resolves relative paths from this directory.
 
 ```toml
 [http]
-# loopback for local development; set the address your deployment needs.
 listen = "127.0.0.1:8080"
 middleware = ["static"]
 
@@ -117,17 +116,10 @@ pidfile = "runtime/rapira.pid"
 level = "warn"
 ```
 
-Set `mode` explicitly, because Rapira defaults to `dispatcher`.
-
-| Mode         | Application instance     | Use                                                                                              |
-| ------------ | ------------------------ | ------------------------------------------------------------------------------------------------ |
-| `worker`     | Serves many requests     | Recommended. Requests arrive through the PHP superglobals, with a script name, as in classic PHP |
-| `dispatcher` | Serves many requests     | Requests arrive as objects, and the PHP superglobals are not filled                              |
-| `classic`    | Created for each request | Application state never outlives a request                                                       |
-
-Read the
-[dispatcher requirements](https://github.com/yii2-extensions/rapira/blob/main/docs/configuration.md#dispatcher-mode)
-before choosing that mode: it needs pretty URLs or a script URL, and the upload class shown below.
+Use `worker` to reuse Yii and populate PHP superglobals. For a fresh application on each request, choose `classic`.
+Rapira defaults to `dispatcher`, which passes request objects and leaves the superglobals empty. That mode needs
+[pretty URLs or an explicit script URL](https://github.com/yii2-extensions/rapira/blob/main/docs/configuration.md#dispatcher-mode)
+and the [bridge upload class](https://github.com/yii2-extensions/rapira/blob/main/docs/examples.md#uploads).
 
 ### Start the server
 
@@ -135,53 +127,36 @@ before choosing that mode: it needs pretty URLs or a script URL, and the upload 
 rapira serve rapira.toml
 ```
 
-> [!IMPORTANT]
->
-> Your application will be available at `http://127.0.0.1:8080` or at the address set in `http.listen`. Rapira serves
-> plain HTTP only: terminate TLS at a reverse proxy.
+Open <http://127.0.0.1:8080/> or the address set in `http.listen`. Rapira serves plain HTTP. Terminate TLS at a reverse
+proxy.
 
-### File Upload Handling
+## Benchmark
 
-Use the PSR-7 bridge `UploadedFile` class instead of `yii\web\UploadedFile`. The Yii class reads `$_FILES`, which is
-empty in `dispatcher` mode.
+A local client sent 48 requests/s to `GET /orders?page=2` across 96 authenticated sessions. Rapira `0.12.0` used two
+threads, adapter `0.2.0` and PSR Bridge `0.7.0` in both modes. The client, PHP `8.5.14`, PostgreSQL and Valkey shared a
+Ryzen 5 5600X. OPcache was on and JIT was off.
 
-```php
-<?php
+| Yii          | Mode    | p50 (ms) | p95 (ms) | p99 (ms) | CPU (ms/response) | PSS (MiB) |
+| ------------ | ------- | -------: | -------: | -------: | ----------------: | --------: |
+| `2.0.56`     | Classic |     9.11 |     9.79 |    10.77 |              5.12 |      75.0 |
+| `2.0.56`     | Worker  |     2.17 |     2.46 |     3.29 |              1.07 |      77.6 |
+| `22.0.x-dev` | Classic |     8.98 |     9.57 |    10.65 |              5.00 |      75.0 |
+| `22.0.x-dev` | Worker  |     2.15 |     2.44 |     3.21 |              1.07 |      76.4 |
 
-declare(strict_types=1);
-
-namespace app\controllers;
-
-use yii\web\{Controller, Response};
-use yii2\extensions\psrbridge\http\UploadedFile;
-
-final class FileController extends Controller
-{
-    public function actionUpload(): Response
-    {
-        $file = UploadedFile::getInstanceByName('avatar');
-
-        // validate the file before saving; choose a server-controlled storage name
-        $saved = $file !== null
-            && $file->error === UPLOAD_ERR_OK
-            && $file->saveAs('@runtime/uploads/' . bin2hex(random_bytes(16)) . '.bin');
-
-        return $this->asJson(['saved' => $saved]);
-    }
-}
-```
-
-Create the destination directory and apply your application's upload validation before using this example. The default
-[upload limits](https://github.com/yii2-extensions/rapira/blob/main/docs/configuration.md#request-body-and-upload-limits)
-are 2 MiB per file and 8 MiB per request.
+Each row shows the median across four 30-second runs. CPU time and proportional set size (PSS) include Rapira and PHP.
+All 23,040 responses passed validation and arrived within 30 seconds. The highest median p99 was 10.77 ms on Yii
+`2.0.56` in classic mode. See the
+[methodology and results](https://github.com/yii2-extensions/rapira/blob/main/docs/benchmark.md) for the SQL, all three
+rates and the comparison with adapter `0.1.3` and PSR Bridge `0.6.2`.
 
 ## Documentation
 
-Practical guides for running a Yii application on Rapira through the PSR-7 bridge.
+Set up Rapira, choose a server mode and check the application.
 
 - 📚 [Installation Guide](https://github.com/yii2-extensions/rapira/blob/main/docs/installation.md)
 - ⚙️ [Configuration Guide](https://github.com/yii2-extensions/rapira/blob/main/docs/configuration.md)
 - 💡 [Worker Examples](https://github.com/yii2-extensions/rapira/blob/main/docs/examples.md)
+- 📊 [Benchmark](https://github.com/yii2-extensions/rapira/blob/main/docs/benchmark.md)
 - 🧪 [Testing Guide](https://github.com/yii2-extensions/rapira/blob/main/docs/testing.md)
 
 ## AI assistance
