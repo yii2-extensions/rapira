@@ -22,7 +22,8 @@ $app->setMemoryLimit(256 * 1024 * 1024);
 (new Rapira($app))->run();
 ```
 
-Limit the requests that one instance serves in `rapira.toml`:
+Set the base request limit in `rapira.toml`. Rapira `0.12.0` adds a random offset, so this example
+[recycles a worker](benchmark.md#server-configuration) after 501 to 750 requests unless another condition ends it first.
 
 ```toml
 [http.pool]
@@ -49,11 +50,39 @@ Lazy sessions remain isolated per visitor. Keep cookie validation enabled with i
 
 ## Uploads
 
-Retrieve uploads through `yii2\extensions\psrbridge\http\UploadedFile` as in the
-[file upload example](../README.md#file-upload-handling), validate their content and size with the application's upload
-model, and save them under server-generated names outside the public directory. Upload state resets before each request.
+Use `yii2\extensions\psrbridge\http\UploadedFile` in all three modes. The Yii upload class reads `$_FILES`, which is
+empty in `dispatcher` mode. Upload state resets before each request. Create `@runtime/uploads` outside the public
+directory and validate file size and content with your upload model before saving. The action reports whether the file
+was saved.
 
-Check `error` before saving. A file over the PHP limit reaches the action in `worker` and `classic` modes; see
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace app\controllers;
+
+use yii\web\{Controller, Response};
+use yii2\extensions\psrbridge\http\UploadedFile;
+
+final class FileController extends Controller
+{
+    public function actionUpload(): Response
+    {
+        $file = UploadedFile::getInstanceByName('avatar');
+
+        // Validate the upload first. Choose the storage name on the server.
+        $saved = $file !== null
+            && $file->error === UPLOAD_ERR_OK
+            && $file->saveAs('@runtime/uploads/' . bin2hex(random_bytes(16)) . '.bin');
+
+        return $this->asJson(['saved' => $saved]);
+    }
+}
+```
+
+The defaults are 2 MiB per file and 8 MiB per request. Check `error` before saving. In `worker` and `classic` modes a
+file over the PHP limit can still reach the action. See
 [request body and upload limits](configuration.md#request-body-and-upload-limits).
 
 ## Downloads
